@@ -20,7 +20,7 @@ const PADDLE_PADDING: f32 = 10.0;
 // We set the z-value of the ball to 1 so it renders on top in the case of overlapping sprites.
 const BALL_STARTING_POSITION: Vec3 = Vec3::new(0.0, -50.0, 1.0);
 const BALL_DIAMETER: f32 = 30.;
-const BALL_SPEED: f32 = 800.0;
+const BALL_SPEED: f32 = 200.0;
 const INITIAL_BALL_DIRECTION: Vec2 = Vec2::new(0.5, -0.5);
 
 const WALL_THICKNESS: f32 = 10.0;
@@ -398,10 +398,10 @@ fn update_scoreboard(
 fn check_for_collisions(
     mut commands: Commands,
     mut game: ResMut<Game>,
-    ball_query: Single<(&mut Velocity, &Transform), With<Ball>>,
+    ball_query: Single<(Entity, &mut Velocity, &Transform), With<Ball>>,
     collider_query: Query<(Entity, &Transform, Option<&Player>), With<Collider>>,
 ) {
-    let (mut ball_velocity, ball_transform) = ball_query.into_inner();
+    let (ball_entity, mut ball_velocity, ball_transform) = ball_query.into_inner();
 
     for (collider_entity, collider_transform, maybe_player) in &collider_query {
         let collision = ball_collision(
@@ -432,8 +432,24 @@ fn check_for_collisions(
             // Reflect only if the velocity is in the opposite direction of the collision
             // This prevents the ball from getting stuck inside the bar
             match collision {
-                Collision::Left => reflect_x = ball_velocity.x > 0.0,
-                Collision::Right => reflect_x = ball_velocity.x < 0.0,
+                Collision::Left => {
+                    // TODO remove ball?
+                    if maybe_player.is_some() {
+                        reflect_x = ball_velocity.x > 0.0;
+                    } else {
+                        println!("collision left");
+                        commands.entity(ball_entity).despawn();
+                    }
+                },
+                Collision::Right => {
+                    // TODO remove ball?
+                    if maybe_player.is_some() {
+                        reflect_x = ball_velocity.x < 0.0;
+                    } else {
+                        println!("collision right");
+                        commands.entity(ball_entity).despawn();
+                    }
+                },
                 Collision::Top => reflect_y = ball_velocity.y < 0.0,
                 Collision::Bottom => reflect_y = ball_velocity.y > 0.0,
             }
