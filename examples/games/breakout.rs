@@ -420,8 +420,8 @@ fn check_for_collisions(
 
             // Bricks should be despawned and increment the scoreboard on collision
 
-            if let Some(maybe_player) = maybe_player {
-                match maybe_player {
+            if let Some(player) = maybe_player {
+                match player {
                     Player::Left => game.score_l += 1,
                     Player::Right => game.score_r += 1,
                 }
