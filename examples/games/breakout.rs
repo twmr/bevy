@@ -59,7 +59,7 @@ fn main() {
                 .add_schedule(FixedUpdate)
                 .at(percent(35), percent(50)),
         )
-        .insert_resource(Game{score_1: 0, score_2: 0})
+        .insert_resource(Game{score_l: 0, score_r: 0})
         .insert_resource(ClearColor(BACKGROUND_COLOR))
         .add_systems(Startup, setup)
         // Add our gameplay simulation systems to the fixed timestep schedule
@@ -76,10 +76,10 @@ fn main() {
 }
 
 #[derive(Component)]
-struct Player(i32);
-
-#[derive(Component)]
-struct Name(String);
+enum Player {
+    Left,
+    Right,
+}
 
 #[derive(Component)]
 struct Ball;
@@ -164,8 +164,8 @@ impl Wall {
 
 #[derive(Resource, Default)]
 struct Game {
-    score_1: usize,
-    score_2: usize,
+    score_l: usize,
+    score_r: usize,
 }
 
 #[derive(Component)]
@@ -194,7 +194,7 @@ fn setup(
             scale: PADDLE_SIZE.extend(1.0),
             ..default()
         },
-        Player(1),
+        Player::Left,
         Collider,
     ));
 
@@ -207,7 +207,7 @@ fn setup(
             scale: PADDLE_SIZE.extend(1.0),
             ..default()
         },
-        Player(2),
+        Player::Right,
         Collider,
     ));
 
@@ -231,7 +231,7 @@ fn setup(
             ..default()
         },
         TextColor(TEXT_COLOR),
-        Name("PlayerL".to_string()),
+        Player::Left,
         ScoreboardUi,
         Node {
             position_type: PositionType::Absolute,
@@ -257,7 +257,7 @@ fn setup(
             ..default()
         },
         TextColor(TEXT_COLOR),
-        Name("PlayerR".to_string()),
+        Player::Right,
         ScoreboardUi,
         Node {
             position_type: PositionType::Absolute,
@@ -357,11 +357,11 @@ fn move_paddles(
         directionL -= 1.0;
     }
 
-    for (mut transform, name) in &mut paddle_transforms {
-        let mut direction = directionL;
-        if name.0 == 2 {
-            direction = directionR;
-        }
+    for (mut transform, player) in &mut paddle_transforms {
+        let direction = match player {
+            Player::Left => directionL,
+            Player::Right => directionR,
+        };
         let new_paddle_position =
             transform.translation.y + direction * PADDLE_SPEED * time.delta_secs();
 
@@ -383,17 +383,15 @@ fn apply_velocity(mut query: Query<(&mut Transform, &Velocity)>, time: Res<Time>
 
 fn update_scoreboard(
     game: Res<Game>,
-    score_query: Query<(Entity, &Name), (With<ScoreboardUi>, With<Text>)>,
+    score_query: Query<(Entity, &Player), (With<ScoreboardUi>, With<Text>)>,
     mut writer: TextUiWriter,
 ) {
-    for (score_root, name) in &score_query {
-        if name.0 == "PlayerR" {
-            *writer.text(score_root, 1) = game.score_2.to_string();
-        }
-        if name.0 == "PlayerL" {
-            *writer.text(score_root, 1) = game.score_1.to_string();
-        }
-
+    for (score_root, player) in &score_query {
+        let score = match player {
+            Player::Left => game.score_l,
+            Player::Right => game.score_r,
+        };
+        *writer.text(score_root, 1) = score.to_string();
     }
 }
 
@@ -423,11 +421,9 @@ fn check_for_collisions(
             // Bricks should be despawned and increment the scoreboard on collision
 
             if let Some(maybe_player) = maybe_player {
-                if maybe_player.0 == 1 {
-                    game.score_1 += 1;
-                }
-                if maybe_player.0 == 2 {
-                    game.score_2 += 1;
+                match maybe_player {
+                    Player::Left => game.score_l += 1,
+                    Player::Right => game.score_r += 1,
                 }
             }
 
