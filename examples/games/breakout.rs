@@ -403,8 +403,6 @@ fn check_for_collisions(
 ) {
     let (mut ball_velocity, ball_transform) = ball_query.into_inner();
 
-    // TODO increment the scores when the ball collides with the paddle
-
     for (collider_entity, collider_transform, maybe_player) in &collider_query {
         let collision = ball_collision(
             BoundingCircle::new(ball_transform.translation.truncate(), BALL_DIAMETER / 2.),
