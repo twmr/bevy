@@ -1,6 +1,8 @@
-//! A simplified implementation of the classic game "Breakout".
-//!
-//! Demonstrates Bevy's stepping capabilities if compiled with the `bevy_debug_stepping` feature.
+// TODO determine reflection angle based on where the ball hits the paddle
+// when it one player loses, the ball should start from the player the just lost
+// increase speed
+// when 10 points are reached "Player X won" should be output
+// "q" should quit the game
 
 use bevy::{
     math::bounding::{Aabb2d, BoundingCircle, BoundingVolume, IntersectsVolume},
