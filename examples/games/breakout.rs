@@ -11,8 +11,8 @@ mod stepping;
 
 // These constants are defined in `Transform` units.
 // Using the default 2D camera they correspond 1:1 with screen pixels.
-const PADDLE_SIZE: Vec2 = Vec2::new(120.0, 20.0);
-const GAP_BETWEEN_PADDLE_AND_FLOOR: f32 = 60.0;
+const PADDLE_SIZE: Vec2 = Vec2::new(20.0, 120.0);
+const GAP_BETWEEN_PADDLE_AND_WALL: f32 = 30.0;
 const PADDLE_SPEED: f32 = 500.0;
 // How close can the paddle get to the wall
 const PADDLE_PADDING: f32 = 10.0;
@@ -76,7 +76,10 @@ fn main() {
 }
 
 #[derive(Component)]
-struct Paddle;
+struct Paddle1;
+
+#[derive(Component)]
+struct Paddle2;
 
 #[derive(Component)]
 struct Ball;
@@ -183,17 +186,31 @@ fn setup(
     let ball_collision_sound = asset_server.load("sounds/breakout_collision.ogg");
     commands.insert_resource(CollisionSound(ball_collision_sound));
 
-    // Paddle
-    let paddle_y = BOTTOM_WALL + GAP_BETWEEN_PADDLE_AND_FLOOR;
+    // Paddle1
+    let paddle1_x = LEFT_WALL + GAP_BETWEEN_PADDLE_AND_WALL;
 
     commands.spawn((
         Sprite::from_color(PADDLE_COLOR, Vec2::ONE),
         Transform {
-            translation: Vec3::new(0.0, paddle_y, 0.0),
+            translation: Vec3::new(paddle1_x, 0.0, 0.0),
             scale: PADDLE_SIZE.extend(1.0),
             ..default()
         },
-        Paddle,
+        Paddle1,
+        Collider,
+    ));
+
+    // Paddle2
+    let paddle2_x = RIGHT_WALL - GAP_BETWEEN_PADDLE_AND_WALL;
+
+    commands.spawn((
+        Sprite::from_color(PADDLE_COLOR, Vec2::ONE),
+        Transform {
+            translation: Vec3::new(paddle2_x, 0.0, 0.0),
+            scale: PADDLE_SIZE.extend(1.0),
+            ..default()
+        },
+        Paddle2,
         Collider,
     ));
 
@@ -239,82 +256,92 @@ fn setup(
     commands.spawn(Wall::new(WallLocation::Top));
 
     // Bricks
-    let total_width_of_bricks = (RIGHT_WALL - LEFT_WALL) - 2. * GAP_BETWEEN_BRICKS_AND_SIDES;
-    let bottom_edge_of_bricks = paddle_y + GAP_BETWEEN_PADDLE_AND_BRICKS;
-    let total_height_of_bricks = TOP_WALL - bottom_edge_of_bricks - GAP_BETWEEN_BRICKS_AND_CEILING;
+    // let total_width_of_bricks = (RIGHT_WALL - LEFT_WALL) - 2. * GAP_BETWEEN_BRICKS_AND_SIDES;
+    // let bottom_edge_of_bricks = paddle_x + GAP_BETWEEN_PADDLE_AND_BRICKS;
+    // let total_height_of_bricks = TOP_WALL - bottom_edge_of_bricks - GAP_BETWEEN_BRICKS_AND_CEILING;
 
-    assert!(total_width_of_bricks > 0.0);
-    assert!(total_height_of_bricks > 0.0);
+    // assert!(total_width_of_bricks > 0.0);
+    // assert!(total_height_of_bricks > 0.0);
 
-    // Given the space available, compute how many rows and columns of bricks we can fit
-    let n_columns = (total_width_of_bricks / (BRICK_SIZE.x + GAP_BETWEEN_BRICKS)).floor() as usize;
-    let n_rows = (total_height_of_bricks / (BRICK_SIZE.y + GAP_BETWEEN_BRICKS)).floor() as usize;
-    let n_vertical_gaps = n_columns - 1;
+    // // Given the space available, compute how many rows and columns of bricks we can fit
+    // let n_columns = (total_width_of_bricks / (BRICK_SIZE.x + GAP_BETWEEN_BRICKS)).floor() as usize;
+    // let n_rows = (total_height_of_bricks / (BRICK_SIZE.y + GAP_BETWEEN_BRICKS)).floor() as usize;
+    // let n_vertical_gaps = n_columns - 1;
 
-    // Because we need to round the number of columns,
-    // the space on the top and sides of the bricks only captures a lower bound, not an exact value
-    let center_of_bricks = (LEFT_WALL + RIGHT_WALL) / 2.0;
-    let left_edge_of_bricks = center_of_bricks
-        // Space taken up by the bricks
-        - (n_columns as f32 / 2.0 * BRICK_SIZE.x)
-        // Space taken up by the gaps
-        - n_vertical_gaps as f32 / 2.0 * GAP_BETWEEN_BRICKS;
+    // // Because we need to round the number of columns,
+    // // the space on the top and sides of the bricks only captures a lower bound, not an exact value
+    // let center_of_bricks = (LEFT_WALL + RIGHT_WALL) / 2.0;
+    // let left_edge_of_bricks = center_of_bricks
+    //     // Space taken up by the bricks
+    //     - (n_columns as f32 / 2.0 * BRICK_SIZE.x)
+    //     // Space taken up by the gaps
+    //     - n_vertical_gaps as f32 / 2.0 * GAP_BETWEEN_BRICKS;
 
-    // In Bevy, the `translation` of an entity describes the center point,
-    // not its bottom-left corner
-    let offset_x = left_edge_of_bricks + BRICK_SIZE.x / 2.;
-    let offset_y = bottom_edge_of_bricks + BRICK_SIZE.y / 2.;
+    // // In Bevy, the `translation` of an entity describes the center point,
+    // // not its bottom-left corner
+    // let offset_x = left_edge_of_bricks + BRICK_SIZE.x / 2.;
+    // let offset_y = bottom_edge_of_bricks + BRICK_SIZE.y / 2.;
 
-    for row in 0..n_rows {
-        for column in 0..n_columns {
-            let brick_position = Vec2::new(
-                offset_x + column as f32 * (BRICK_SIZE.x + GAP_BETWEEN_BRICKS),
-                offset_y + row as f32 * (BRICK_SIZE.y + GAP_BETWEEN_BRICKS),
-            );
+    // for row in 0..n_rows {
+    //     for column in 0..n_columns {
+    //         let brick_position = Vec2::new(
+    //             offset_x + column as f32 * (BRICK_SIZE.x + GAP_BETWEEN_BRICKS),
+    //             offset_y + row as f32 * (BRICK_SIZE.y + GAP_BETWEEN_BRICKS),
+    //         );
 
-            // brick
-            commands.spawn((
-                Sprite {
-                    color: BRICK_COLOR,
-                    ..default()
-                },
-                Transform {
-                    translation: brick_position.extend(0.0),
-                    scale: Vec3::new(BRICK_SIZE.x, BRICK_SIZE.y, 1.0),
-                    ..default()
-                },
-                Brick,
-                Collider,
-            ));
-        }
-    }
+    //         // brick
+    //         commands.spawn((
+    //             Sprite {
+    //                 color: BRICK_COLOR,
+    //                 ..default()
+    //             },
+    //             Transform {
+    //                 translation: brick_position.extend(0.0),
+    //                 scale: Vec3::new(BRICK_SIZE.x, BRICK_SIZE.y, 1.0),
+    //                 ..default()
+    //             },
+    //             Brick,
+    //             Collider,
+    //         ));
+    //     }
+    // }
 }
 
 fn move_paddle(
     keyboard_input: Res<ButtonInput<KeyCode>>,
-    mut paddle_transform: Single<&mut Transform, With<Paddle>>,
+    //mut paddle_transform: Single<&mut Transform, (With<Paddle1>, With<Paddle2>)>,
+    mut paddle_transform: Single<&mut Transform, With<Paddle1>>,
     time: Res<Time>,
 ) {
-    let mut direction = 0.0;
+    let mut direction1 = 0.0;
+    let mut direction2 = 0.0;
 
-    if keyboard_input.pressed(KeyCode::ArrowLeft) {
-        direction -= 1.0;
+    if keyboard_input.pressed(KeyCode::ArrowUp) {
+        direction1 += 1.0;
     }
 
-    if keyboard_input.pressed(KeyCode::ArrowRight) {
-        direction += 1.0;
+    if keyboard_input.pressed(KeyCode::ArrowDown) {
+        direction1 -= 1.0;
+    }
+
+    if keyboard_input.pressed(KeyCode::KeyW) {
+        direction2 += 1.0;
+    }
+
+    if keyboard_input.pressed(KeyCode::KeyD) {
+        direction2 -= 1.0;
     }
 
     // Calculate the new horizontal paddle position based on player input
     let new_paddle_position =
-        paddle_transform.translation.x + direction * PADDLE_SPEED * time.delta_secs();
+        paddle_transform.translation.y + direction1 * PADDLE_SPEED * time.delta_secs();
 
     // Update the paddle position,
     // making sure it doesn't cause the paddle to leave the arena
-    let left_bound = LEFT_WALL + WALL_THICKNESS / 2.0 + PADDLE_SIZE.x / 2.0 + PADDLE_PADDING;
-    let right_bound = RIGHT_WALL - WALL_THICKNESS / 2.0 - PADDLE_SIZE.x / 2.0 - PADDLE_PADDING;
+    let upper_bound = TOP_WALL - WALL_THICKNESS / 2.0 - PADDLE_SIZE.y / 2.0 - PADDLE_PADDING;
+    let lower_bound = BOTTOM_WALL + WALL_THICKNESS / 2.0 + PADDLE_SIZE.y / 2.0 + PADDLE_PADDING;
 
-    paddle_transform.translation.x = new_paddle_position.clamp(left_bound, right_bound);
+    paddle_transform.translation.y = new_paddle_position.clamp(lower_bound, upper_bound);
 }
 
 fn apply_velocity(mut query: Query<(&mut Transform, &Velocity)>, time: Res<Time>) {
