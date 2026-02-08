@@ -66,7 +66,7 @@ fn main() {
         // which runs at 64 Hz by default
         .add_systems(
             FixedUpdate,
-            (apply_velocity, move_paddle, check_for_collisions)
+            (apply_velocity, move_paddles, check_for_collisions)
                 // `chain`ing systems together runs them in order
                 .chain(),
         )
@@ -76,10 +76,10 @@ fn main() {
 }
 
 #[derive(Component)]
-struct Paddle1;
+struct Paddle;
 
-#[derive(Component)]
-struct Paddle2;
+#[derive(Component, PartialEq)]
+struct Name(String);
 
 #[derive(Component)]
 struct Ball;
@@ -188,7 +188,6 @@ fn setup(
 
     // Paddle1
     let paddle1_x = LEFT_WALL + GAP_BETWEEN_PADDLE_AND_WALL;
-
     commands.spawn((
         Sprite::from_color(PADDLE_COLOR, Vec2::ONE),
         Transform {
@@ -196,13 +195,13 @@ fn setup(
             scale: PADDLE_SIZE.extend(1.0),
             ..default()
         },
-        Paddle1,
+        Paddle,
+        Name("PlayerL".to_string()),
         Collider,
     ));
 
     // Paddle2
     let paddle2_x = RIGHT_WALL - GAP_BETWEEN_PADDLE_AND_WALL;
-
     commands.spawn((
         Sprite::from_color(PADDLE_COLOR, Vec2::ONE),
         Transform {
@@ -210,7 +209,8 @@ fn setup(
             scale: PADDLE_SIZE.extend(1.0),
             ..default()
         },
-        Paddle2,
+        Paddle,
+        Name("PlayerR".to_string()),
         Collider,
     ));
 
@@ -307,41 +307,45 @@ fn setup(
     // }
 }
 
-fn move_paddle(
+fn move_paddles(
     keyboard_input: Res<ButtonInput<KeyCode>>,
-    //mut paddle_transform: Single<&mut Transform, (With<Paddle1>, With<Paddle2>)>,
-    mut paddle_transform: Single<&mut Transform, With<Paddle1>>,
+    mut paddle_transforms: Query<(&mut Transform, &Name), With<Paddle>>,
     time: Res<Time>,
 ) {
-    let mut direction1 = 0.0;
-    let mut direction2 = 0.0;
+    let mut directionL = 0.0;
+    let mut directionR = 0.0;
 
     if keyboard_input.pressed(KeyCode::ArrowUp) {
-        direction1 += 1.0;
+        directionR += 1.0;
     }
 
     if keyboard_input.pressed(KeyCode::ArrowDown) {
-        direction1 -= 1.0;
+        directionR -= 1.0;
     }
 
     if keyboard_input.pressed(KeyCode::KeyW) {
-        direction2 += 1.0;
+        directionL += 1.0;
     }
 
-    if keyboard_input.pressed(KeyCode::KeyD) {
-        direction2 -= 1.0;
+    if keyboard_input.pressed(KeyCode::KeyS) {
+        directionL -= 1.0;
     }
 
-    // Calculate the new horizontal paddle position based on player input
-    let new_paddle_position =
-        paddle_transform.translation.y + direction1 * PADDLE_SPEED * time.delta_secs();
+    for (mut transform, name) in &mut paddle_transforms {
+        let mut direction = directionL;
+        if name.0 == "PlayerR" {
+            direction = directionR;
+        }
+        let new_paddle_position =
+            transform.translation.y + direction * PADDLE_SPEED * time.delta_secs();
 
-    // Update the paddle position,
-    // making sure it doesn't cause the paddle to leave the arena
-    let upper_bound = TOP_WALL - WALL_THICKNESS / 2.0 - PADDLE_SIZE.y / 2.0 - PADDLE_PADDING;
-    let lower_bound = BOTTOM_WALL + WALL_THICKNESS / 2.0 + PADDLE_SIZE.y / 2.0 + PADDLE_PADDING;
+        // Update the paddle position,
+        // making sure it doesn't cause the paddle to leave the arena
+        let upper_bound = TOP_WALL - WALL_THICKNESS / 2.0 - PADDLE_SIZE.y / 2.0 - PADDLE_PADDING;
+        let lower_bound = BOTTOM_WALL + WALL_THICKNESS / 2.0 + PADDLE_SIZE.y / 2.0 + PADDLE_PADDING;
 
-    paddle_transform.translation.y = new_paddle_position.clamp(lower_bound, upper_bound);
+        transform.translation.y = new_paddle_position.clamp(lower_bound, upper_bound);
+    }
 }
 
 fn apply_velocity(mut query: Query<(&mut Transform, &Velocity)>, time: Res<Time>) {
