@@ -59,7 +59,8 @@ fn main() {
                 .add_schedule(FixedUpdate)
                 .at(percent(35), percent(50)),
         )
-        .insert_resource(Score(0))
+        .insert_resource(ScoreL(0))
+        .insert_resource(ScoreR(0))
         .insert_resource(ClearColor(BACKGROUND_COLOR))
         .add_systems(Startup, setup)
         // Add our gameplay simulation systems to the fixed timestep schedule
@@ -76,9 +77,9 @@ fn main() {
 }
 
 #[derive(Component)]
-struct Paddle;
+struct Player(i32);
 
-#[derive(Component, PartialEq)]
+#[derive(Component)]
 struct Name(String);
 
 #[derive(Component)]
@@ -89,9 +90,6 @@ struct Velocity(Vec2);
 
 #[derive(Event)]
 struct BallCollided;
-
-#[derive(Component)]
-struct Brick;
 
 #[derive(Resource, Deref)]
 struct CollisionSound(Handle<AudioSource>);
@@ -165,9 +163,12 @@ impl Wall {
     }
 }
 
-// This resource tracks the game's score
+// This resource tracks the game's score of a single player
 #[derive(Resource, Deref, DerefMut)]
-struct Score(usize);
+struct ScoreL(usize);
+
+#[derive(Resource, Deref, DerefMut)]
+struct ScoreR(usize);
 
 #[derive(Component)]
 struct ScoreboardUi;
@@ -195,8 +196,7 @@ fn setup(
             scale: PADDLE_SIZE.extend(1.0),
             ..default()
         },
-        Paddle,
-        Name("PlayerL".to_string()),
+        Player(1),
         Collider,
     ));
 
@@ -209,8 +209,7 @@ fn setup(
             scale: PADDLE_SIZE.extend(1.0),
             ..default()
         },
-        Paddle,
-        Name("PlayerR".to_string()),
+        Player(2),
         Collider,
     ));
 
@@ -225,6 +224,8 @@ fn setup(
     ));
 
     // Scoreboard
+
+    // L
     commands.spawn((
         Text::new("Score: "),
         TextFont {
@@ -232,11 +233,38 @@ fn setup(
             ..default()
         },
         TextColor(TEXT_COLOR),
+        Name("PlayerL".to_string()),
         ScoreboardUi,
         Node {
             position_type: PositionType::Absolute,
             top: SCOREBOARD_TEXT_PADDING,
             left: SCOREBOARD_TEXT_PADDING,
+            ..default()
+        },
+        children![(
+            TextSpan::default(),
+            TextFont {
+                font_size: SCOREBOARD_FONT_SIZE,
+                ..default()
+            },
+            TextColor(SCORE_COLOR),
+        )],
+    ));
+
+    // R
+    commands.spawn((
+        Text::new("Score: "),
+        TextFont {
+            font_size: SCOREBOARD_FONT_SIZE,
+            ..default()
+        },
+        TextColor(TEXT_COLOR),
+        Name("PlayerR".to_string()),
+        ScoreboardUi,
+        Node {
+            position_type: PositionType::Absolute,
+            top: SCOREBOARD_TEXT_PADDING,
+            right: SCOREBOARD_TEXT_PADDING,
             ..default()
         },
         children![(
@@ -309,7 +337,7 @@ fn setup(
 
 fn move_paddles(
     keyboard_input: Res<ButtonInput<KeyCode>>,
-    mut paddle_transforms: Query<(&mut Transform, &Name), With<Paddle>>,
+    mut paddle_transforms: Query<(&mut Transform, &Player), With<Player>>,
     time: Res<Time>,
 ) {
     let mut directionL = 0.0;
@@ -333,7 +361,7 @@ fn move_paddles(
 
     for (mut transform, name) in &mut paddle_transforms {
         let mut direction = directionL;
-        if name.0 == "PlayerR" {
+        if name.0 == 2 {
             direction = directionR;
         }
         let new_paddle_position =
@@ -356,22 +384,34 @@ fn apply_velocity(mut query: Query<(&mut Transform, &Velocity)>, time: Res<Time>
 }
 
 fn update_scoreboard(
-    score: Res<Score>,
-    score_root: Single<Entity, (With<ScoreboardUi>, With<Text>)>,
+    score_l: Res<ScoreL>,
+    score_r: Res<ScoreR>,
+    score_query: Query<(Entity, &Name), (With<ScoreboardUi>, With<Text>)>,
     mut writer: TextUiWriter,
 ) {
-    *writer.text(*score_root, 1) = score.to_string();
+    for (score_root, name) in &score_query {
+        if name.0 == "PlayerR" {
+            *writer.text(score_root, 1) = score_r.to_string();
+        }
+        if name.0 == "PlayerL" {
+            *writer.text(score_root, 1) = score_l.to_string();
+        }
+
+    }
 }
 
 fn check_for_collisions(
     mut commands: Commands,
-    mut score: ResMut<Score>,
+    mut score_l: ResMut<ScoreL>,
+    mut score_r: ResMut<ScoreR>,
     ball_query: Single<(&mut Velocity, &Transform), With<Ball>>,
-    collider_query: Query<(Entity, &Transform, Option<&Brick>), With<Collider>>,
+    collider_query: Query<(Entity, &Transform, Option<&Player>), With<Collider>>,
 ) {
     let (mut ball_velocity, ball_transform) = ball_query.into_inner();
 
-    for (collider_entity, collider_transform, maybe_brick) in &collider_query {
+    // TODO increment the scores when the ball collides with the paddle
+
+    for (collider_entity, collider_transform, maybe_player) in &collider_query {
         let collision = ball_collision(
             BoundingCircle::new(ball_transform.translation.truncate(), BALL_DIAMETER / 2.),
             Aabb2d::new(
@@ -385,9 +425,13 @@ fn check_for_collisions(
             commands.trigger(BallCollided);
 
             // Bricks should be despawned and increment the scoreboard on collision
-            if maybe_brick.is_some() {
-                commands.entity(collider_entity).despawn();
-                **score += 1;
+            if let Some(maybe_player) = maybe_player {
+                if maybe_player.0 == 2 {
+                    **score_r += 1;
+                }
+                if maybe_player.0 == 1 {
+                    **score_l += 1;
+                }
             }
 
             // Reflect the ball's velocity when it collides
