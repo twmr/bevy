@@ -59,8 +59,7 @@ fn main() {
                 .add_schedule(FixedUpdate)
                 .at(percent(35), percent(50)),
         )
-        .insert_resource(ScoreL(0))
-        .insert_resource(ScoreR(0))
+        .insert_resource(Game{score_1: 0, score_2: 0})
         .insert_resource(ClearColor(BACKGROUND_COLOR))
         .add_systems(Startup, setup)
         // Add our gameplay simulation systems to the fixed timestep schedule
@@ -163,12 +162,11 @@ impl Wall {
     }
 }
 
-// This resource tracks the game's score of a single player
-#[derive(Resource, Deref, DerefMut)]
-struct ScoreL(usize);
-
-#[derive(Resource, Deref, DerefMut)]
-struct ScoreR(usize);
+#[derive(Resource, Default)]
+struct Game {
+    score_1: usize,
+    score_2: usize,
+}
 
 #[derive(Component)]
 struct ScoreboardUi;
@@ -384,17 +382,16 @@ fn apply_velocity(mut query: Query<(&mut Transform, &Velocity)>, time: Res<Time>
 }
 
 fn update_scoreboard(
-    score_l: Res<ScoreL>,
-    score_r: Res<ScoreR>,
+    game: Res<Game>,
     score_query: Query<(Entity, &Name), (With<ScoreboardUi>, With<Text>)>,
     mut writer: TextUiWriter,
 ) {
     for (score_root, name) in &score_query {
         if name.0 == "PlayerR" {
-            *writer.text(score_root, 1) = score_r.to_string();
+            *writer.text(score_root, 1) = game.score_2.to_string();
         }
         if name.0 == "PlayerL" {
-            *writer.text(score_root, 1) = score_l.to_string();
+            *writer.text(score_root, 1) = game.score_1.to_string();
         }
 
     }
@@ -402,8 +399,7 @@ fn update_scoreboard(
 
 fn check_for_collisions(
     mut commands: Commands,
-    mut score_l: ResMut<ScoreL>,
-    mut score_r: ResMut<ScoreR>,
+    mut game: ResMut<Game>,
     ball_query: Single<(&mut Velocity, &Transform), With<Ball>>,
     collider_query: Query<(Entity, &Transform, Option<&Player>), With<Collider>>,
 ) {
@@ -425,12 +421,13 @@ fn check_for_collisions(
             commands.trigger(BallCollided);
 
             // Bricks should be despawned and increment the scoreboard on collision
+
             if let Some(maybe_player) = maybe_player {
-                if maybe_player.0 == 2 {
-                    **score_r += 1;
-                }
                 if maybe_player.0 == 1 {
-                    **score_l += 1;
+                    game.score_1 += 1;
+                }
+                if maybe_player.0 == 2 {
+                    game.score_2 += 1;
                 }
             }
 
